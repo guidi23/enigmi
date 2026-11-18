@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enigmi di Professor Layton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E4EBEE; --card:#F6F9FA; --ink:#15232D; --muted:#4F626D; --line:#B9C8CF;
+  --gold:#E5BA4E; --gold-ink:#5A4208; --accent:#1D5A69; --accent-ink:#fff; --hint:#E9F0F2;
+  --display:"IM Fell English",Georgia,"Times New Roman",serif;
+  --text:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0E1A21; --card:#16262F; --ink:#E3ECEF; --muted:#9AAEB8; --line:#2A4150;
+    --gold:#D9AE45; --gold-ink:#2B2004; --accent:#6BB7C9; --accent-ink:#0B1A20; --hint:#1D3340;}
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--text);background:var(--bg);min-height:100vh}
+main{max-width:680px;margin:0 auto;padding:28px 18px 56px}
+h1{font:400 1.05rem/1.2 var(--display);letter-spacing:.02em;margin:0 0 18px;color:var(--muted)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:22px}
+select,button{font:inherit;border-radius:8px;border:1px solid var(--line);padding:10px 14px;color:var(--ink);background:var(--card)}
+select{flex:1 1 200px;min-width:0}
+button{cursor:pointer;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1 1 180px}
+button:hover:not(:disabled){filter:brightness(1.06)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 24px 22px}
+.head{display:flex;gap:18px;align-items:center;margin-bottom:14px}
+.coin{flex:none;width:76px;height:76px;border-radius:50%;background:var(--gold);color:var(--gold-ink);
+  border:3px double var(--gold-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.coin b{font:400 1.9rem/1 var(--display)}
+.coin small{font-size:.62rem;margin-top:3px;font-weight:600}
+h2{font:400 1.9rem/1.15 var(--display);margin:0}
+.game{margin:0 0 3px;color:var(--muted);font-size:.9rem}
+dl.meta{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0 0 18px;font-size:.88rem;color:var(--muted)}
+dl.meta div{display:flex;gap:6px}
+dl.meta dt{font-weight:600}
+dl.meta dd{margin:0}
+.body p{margin:0 0 .8em;max-width:62ch}
+.pics{display:flex;flex-direction:column;gap:12px;margin:16px 0}
+.pics img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff;align-self:flex-start}
+.note{font-size:.85rem;color:var(--muted)}
+.note a{color:var(--accent)}
+.hints{margin:20px 0 0;padding:0;list-style:none}
+.hints li{background:var(--hint);border-left:4px solid var(--accent);border-radius:6px;padding:10px 14px;margin-bottom:10px}
+.hints li.sup{border-left-color:var(--gold)}
+.hints strong{display:block;font-size:.85rem;margin-bottom:2px}
+.hints p{margin:0 0 .5em}.hints p:last-child{margin:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.solution{margin-top:18px;border-top:2px solid var(--gold);padding-top:14px}
+footer{margin-top:26px;font-size:.8rem;color:var(--muted)}
+footer a{color:var(--accent)}
+[hidden]{display:none!important}
+.err{padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+@media (max-width:480px){article{padding:20px 16px}.coin{width:64px;height:64px}h2{font-size:1.55rem}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Enigmi di Professor Layton</h1>
+  <div class="bar">
+    <select id="game" aria-label="Scegli il gioco"></select>
+    <select id="mode" aria-label="Come vuoi risolvere gli enigmi">
+      <option value="">Tutti i tipi di enigma</option>
+      <option value="mente">Solo a mente (nessuna immagine)</option>
+      <option value="occhi">Serve l'immagine, basta pensare</option>
+      <option value="mani">Con tocco o trascinamento</option>
+    </select>
+    <button id="next" class="primary" type="button">Un altro enigma</button>
+  </div>
+  <div id="stage" aria-live="polite"><p class="note">Caricamento degli enigmi…</p></div>
+  <footer>
+    Dati dal <a href="https://layton.fandom.com/" target="_blank" rel="noopener">Professor Layton Wiki</a>
+    (Fandom), licenza CC BY-SA. Enigmi e immagini © Level-5; le immagini restano sul sito del wiki.
+    Progetto personale, non ufficiale.
+  </footer>
+</main>
+
+<script>
+const GAMES = {
+  CV:"Il Professor Layton e il Paese dei Misteri", DB:"Il Professor Layton e lo Scrigno di Pandora",
+  UF:"Il Professor Layton e il Futuro Perduto", LS:"Il Professor Layton e il Richiamo dello Spettro",
+  MM:"Il Professor Layton e la Maschera dei Miracoli", AL:"Il Professor Layton e l'Eredità degli Azran",
+  VS:"Professor Layton vs Phoenix Wright: Ace Attorney", MJ:"Layton's Mystery Journey",
+  NWOS:"Professor Layton and the New World of Steam", weekly:"Enigmi settimanali"
+};
+const $ = id => document.getElementById(id);
+let all = [], pool = [], cur = null, hintsShown = 0;
+
+const key = p => p.game_code + "-" + p.number;
+const gameName = p => GAMES[p.game_code] || p.game || p.game_code;
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+// Tipi che nel gioco richiedono di spostare/disegnare col pennino. Un tipo non elencato qui
+// viene trattato come interattivo (scelta prudente).
+const THINK = new Set(["write answer","input","number","calculate","multiple choice","circle answer","tap answer","select","select and submit","selection","mark answer","select area","press button","button","circle","touch","search","shape search","logical","conditional","observational","pictorial","deduce","read and deduce","find hidden picture","find pairs"]);
+function isInteractive(p){ return !THINK.has((p.type||"").trim().toLowerCase()); }
+const IMG_WORDS = /\b(touch screen|picture|pictured|diagram|illustration|image|photo|shown|depicted|displayed|grid|below|above)\b/i;
+function needsImage(p){
+  // 1) un'immagine dell'enigma che non sia la semplice scena col personaggio (...Top.jpg)
+  const pic = (p.images||[]).some(u => !isSolutionImg(u) && !/Top\.(png|jpe?g|gif|webp)$/i.test(u.split("/").pop()));
+  // 2) oppure il testo rimanda a qualcosa che si vede ("shown on the Touch Screen", "the diagram"...)
+  return pic || IMG_WORDS.test(p.text||"");
+}
+function modeOf(p){
+  if(isInteractive(p)) return "mani";
+  return needsImage(p) ? "occhi" : "mente";
+}
+const MODE_LABEL = {mente:"A mente", occhi:"Guardando l'immagine", mani:"Con tocco o trascinamento"};
+function filtered(){
+  const g=$("game").value, m=$("mode").value;
+  return all.filter(p => (!g || p.game_code===g) && (!m || modeOf(p)===m));
+}
+
+function nextPuzzle(){
+  if(!pool.length) pool = shuffle(filtered().slice());
+  const p = pool.pop();
+  if(p) show(p);
+}
+
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if(text!=null) e.textContent = text;
+  if(cls) e.className = cls;
+  return e;
+}
+function paragraphs(text, parent){
+  (text||"").split("\n").map(s=>s.trim()).filter(Boolean).forEach(s => parent.appendChild(el("p", s)));
+}
+function hintLabel(l){
+  l = l || "";
+  let m = l.match(/^Hint\s*(\d+)/i);
+  if(m) return "Indizio " + m[1];
+  if(/^S\.?\s*Hint|super/i.test(l)) return "Super indizio";
+  return "Indizio";
+}
+function normHints(h){
+  return (h||[]).map(x => typeof x === "string" ? {label:"Hint", text:x} : x).filter(x => x && x.text);
+}
+function isSolutionImg(u){ return /S\.(png|jpe?g|gif|webp)$/i.test(u.split("/").pop()); }
+function picture(u){
+  const i = el("img"); i.src = u; i.alt = ""; i.loading = "lazy"; i.referrerPolicy = "no-referrer";
+  i.addEventListener("error", () => { i.hidden = true; });
+  return i;
+}
+function chapter(c){
+  if(c==null || c==="") return null;
+  if(c==="prologue") return "Prologo";
+  if(c==="epilogue") return "Epilogo";
+  return "Capitolo " + c;
+}
+
+function show(p){
+  cur = p; hintsShown = 0;
+  history.replaceState(null, "", "#" + key(p));
+  const hints = normHints(p.hints);
+  const imgs = (p.images||[]);
+  const qImgs = imgs.filter(u => !isSolutionImg(u)), sImgs = imgs.filter(isSolutionImg);
+
+  const a = el("article");
+  const head = el("div", null, "head");
+  const coin = el("div", null, "coin");
+  coin.setAttribute("aria-label", (p.picarats ?? "?") + " picarats");
+  coin.append(el("b", p.picarats ?? "?"), el("small", "picarats"));
+  const t = el("div");
+  t.append(el("p", gameName(p), "game"), el("h2", (p.number ? p.number + " – " : "") + p.name));
+  head.append(coin, t);
+  a.appendChild(head);
+
+  const meta = el("dl", null, "meta");
+  [["Luogo", p.location], ["Capitolo", chapter(p.chapter) && chapter(p.chapter).replace("Capitolo ","")], ["Tipo", p.type], ["Risolve", p.solver], ["Come", MODE_LABEL[modeOf(p)]]]
+    .forEach(([k,v]) => { if(v){ const d = el("div"); d.append(el("dt", k), el("dd", v)); meta.appendChild(d); } });
+  a.appendChild(meta);
+
+  const body = el("div", null, "body");
+  paragraphs(p.text, body);
+  a.appendChild(body);
+
+  if(qImgs.length){
+    const pics = el("div", null, "pics");
+    qImgs.forEach(u => pics.appendChild(picture(u)));
+    a.appendChild(pics);
+  }
+  const note = el("p", null, "note");
+  note.append("Molti enigmi si capiscono solo guardando le immagini: se non si vedono, ");
+  const link = el("a", "apri la pagina sul wiki"); link.href = p.url; link.target = "_blank"; link.rel = "noopener";
+  note.append(link, ".");
+  a.appendChild(note);
+
+  const list = el("ul", null, "hints"); list.id = "hints";
+  a.appendChild(list);
+
+  const actions = el("div", null, "actions");
+  const hb = el("button", null); hb.type = "button"; hb.id = "hintBtn";
+  const sb = el("button", "Mostra la soluzione"); sb.type = "button";
+  actions.append(hb, sb);
+  a.appendChild(actions);
+
+  const sol = el("div", null, "solution"); sol.hidden = true;
+  sol.appendChild(el("h3", "Soluzione", "note"));
+  paragraphs(p.solution, sol);
+  if(sImgs.length){ const sp = el("div", null, "pics"); sImgs.forEach(u => sp.appendChild(picture(u))); sol.appendChild(sp); }
+  a.appendChild(sol);
+
+  function refreshHintBtn(){
+    if(!hints.length){ hb.hidden = true; return; }
+    if(hintsShown >= hints.length){ hb.disabled = true; hb.textContent = "Indizi finiti"; }
+    else { hb.disabled = false; hb.textContent = "Mostra: " + hintLabel(hints[hintsShown].label); }
+  }
+  hb.addEventListener("click", () => {
+    const h = hints[hintsShown++]; if(!h) return;
+    const li = el("li"); if(hintLabel(h.label)==="Super indizio") li.className = "sup";
+    li.appendChild(el("strong", hintLabel(h.label)));
+    paragraphs(h.text, li);
+    list.appendChild(li);
+    refreshHintBtn();
+  });
+  sb.addEventListener("click", () => {
+    sol.hidden = !sol.hidden;
+    sb.textContent = sol.hidden ? "Mostra la soluzione" : "Nascondi la soluzione";
+  });
+  refreshHintBtn();
+
+  $("stage").replaceChildren(a);
+}
+
+function fromHash(){
+  const k = decodeURIComponent(location.hash.slice(1));
+  const p = all.find(x => key(x) === k);
+  if(p){ show(p); return true; }
+  return false;
+}
+
+async function init(){
+  try{
+    const r = await fetch("enigmi.json");
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    all = (await r.json()).filter(p => p && p.name);
+  }catch(e){
+    const d = el("div", null, "err");
+    d.append(el("p", "Non riesco a leggere enigmi.json (" + e.message + ")."),
+             el("p", "Controlla che il file sia nella stessa cartella di index.html. Se hai aperto la pagina facendo doppio clic sul file, prova invece da GitHub Pages o con un piccolo server locale (python -m http.server)."));
+    $("stage").replaceChildren(d); $("next").disabled = true; return;
+  }
+  const counts = {};
+  all.forEach(p => counts[p.game_code] = (counts[p.game_code]||0) + 1);
+  const sel = $("game");
+  const opt = (v, t) => { const o = el("option", t); o.value = v; sel.appendChild(o); };
+  opt("", "Tutti i giochi (" + all.length + ")");
+  Object.keys(counts).forEach(c => opt(c, (GAMES[c] || c) + " (" + counts[c] + ")"));
+  const modeCounts = {mente:0, occhi:0, mani:0};
+  all.forEach(p => modeCounts[modeOf(p)]++);
+  [...$("mode").options].forEach(o => { if(o.value) o.textContent += " (" + modeCounts[o.value] + ")"; });
+  const refilter = () => {
+    pool = [];
+    if(!filtered().length){
+      $("stage").replaceChildren(el("p", "Nessun enigma con questi filtri. Cambia gioco o tipo.", "note"));
+      return;
+    }
+    nextPuzzle();
+  };
+  sel.addEventListener("change", refilter);
+  $("mode").addEventListener("change", refilter);
+  $("next").addEventListener("click", nextPuzzle);
+  window.addEventListener("hashchange", fromHash);
+  if(!fromHash()) nextPuzzle();
+}
+init();
+</script>
+</body>
+</html>
