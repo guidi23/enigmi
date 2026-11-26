@@ -69,9 +69,10 @@ footer a{color:var(--accent)}
     <select id="game" aria-label="Scegli il gioco"></select>
     <select id="mode" aria-label="Come vuoi risolvere gli enigmi">
       <option value="">Tutti i tipi di enigma</option>
-      <option value="mente">Solo a mente (nessuna immagine)</option>
+      <option value="mente">Solo a mente (il testo basta)</option>
       <option value="occhi">Serve l'immagine, basta pensare</option>
       <option value="mani">Con tocco o trascinamento</option>
+      <option value="senza">Solo nel gioco (il wiki non ha l'immagine)</option>
     </select>
     <button id="next" class="primary" type="button">Un altro enigma</button>
   </div>
@@ -98,22 +99,17 @@ const key = p => p.game_code + "-" + p.number;
 const gameName = p => GAMES[p.game_code] || p.game || p.game_code;
 
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
-// Tipi che nel gioco richiedono di spostare/disegnare col pennino. Un tipo non elencato qui
-// viene trattato come interattivo (scelta prudente).
+// "A mente": elenco curato a mano (modes.json) di enigmi il cui testo contiene tutti i dati.
+// Per gli altri decide il tipo: risposta a parole/scelta/tocco singolo = "occhi", il resto = "mani".
+let MENTE = new Set();
 const THINK = new Set(["write answer","input","number","calculate","multiple choice","circle answer","tap answer","select","select and submit","selection","mark answer","select area","press button","button","circle","touch","search","shape search","logical","conditional","observational","pictorial","deduce","read and deduce","find hidden picture","find pairs"]);
 function isInteractive(p){ return !THINK.has((p.type||"").trim().toLowerCase()); }
-const IMG_WORDS = /\b(touch screen|picture|pictured|diagram|illustration|image|photo|shown|depicted|displayed|grid|below|above)\b/i;
-function needsImage(p){
-  // 1) un'immagine dell'enigma che non sia la semplice scena col personaggio (...Top.jpg)
-  const pic = (p.images||[]).some(u => !isSolutionImg(u) && !/Top\.(png|jpe?g|gif|webp)$/i.test(u.split("/").pop()));
-  // 2) oppure il testo rimanda a qualcosa che si vede ("shown on the Touch Screen", "the diagram"...)
-  return pic || IMG_WORDS.test(p.text||"");
-}
 function modeOf(p){
-  if(isInteractive(p)) return "mani";
-  return needsImage(p) ? "occhi" : "mente";
+  if(MENTE.has(key(p))) return "mente";
+  if(!(p.images||[]).length) return "senza";   // il wiki non ha nessuna immagine di questo enigma
+  return isInteractive(p) ? "mani" : "occhi";
 }
-const MODE_LABEL = {mente:"A mente", occhi:"Guardando l'immagine", mani:"Con tocco o trascinamento"};
+const MODE_LABEL = {mente:"Solo testo", occhi:"Guardando l'immagine", mani:"Con tocco o trascinamento", senza:"Va visto nel gioco"};
 function filtered(){
   const g=$("game").value, m=$("mode").value;
   return all.filter(p => (!g || p.game_code===g) && (!m || modeOf(p)===m));
@@ -189,7 +185,10 @@ function show(p){
     a.appendChild(pics);
   }
   const note = el("p", null, "note");
-  note.append("Molti enigmi si capiscono solo guardando le immagini: se non si vedono, ");
+  const m = modeOf(p);
+  note.append(m === "mente" ? "Il testo contiene tutto il necessario. Per controllare, "
+            : m === "senza" ? "Il wiki non ha l'immagine di questo enigma: per giocarlo serve il gioco originale. Qui trovi testo e indizi; "
+            : "Questo enigma si capisce solo guardando l'immagine: se non si vede, ");
   const link = el("a", "apri la pagina sul wiki"); link.href = p.url; link.target = "_blank"; link.rel = "noopener";
   note.append(link, ".");
   a.appendChild(note);
@@ -243,6 +242,10 @@ async function init(){
     const r = await fetch("enigmi.json");
     if(!r.ok) throw new Error("HTTP " + r.status);
     all = (await r.json()).filter(p => p && p.name);
+    try{
+      const m = await fetch("modes.json");
+      if(m.ok) MENTE = new Set((await m.json()).mente || []);
+    }catch(_){ /* senza modes.json il filtro "a mente" resta vuoto */ }
   }catch(e){
     const d = el("div", null, "err");
     d.append(el("p", "Non riesco a leggere enigmi.json (" + e.message + ")."),
@@ -255,7 +258,7 @@ async function init(){
   const opt = (v, t) => { const o = el("option", t); o.value = v; sel.appendChild(o); };
   opt("", "Tutti i giochi (" + all.length + ")");
   Object.keys(counts).forEach(c => opt(c, (GAMES[c] || c) + " (" + counts[c] + ")"));
-  const modeCounts = {mente:0, occhi:0, mani:0};
+  const modeCounts = {mente:0, occhi:0, mani:0, senza:0};
   all.forEach(p => modeCounts[modeOf(p)]++);
   [...$("mode").options].forEach(o => { if(o.value) o.textContent += " (" + modeCounts[o.value] + ")"; });
   const refilter = () => {
